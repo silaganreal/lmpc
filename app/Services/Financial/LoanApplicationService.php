@@ -85,7 +85,8 @@ class LoanApplicationService
     }
 
     /**
-     * Calculate loan amortization.
+     * Calculate loan amortization using fixed monthly installments
+     * and diminishing-balance interest.
      *
      * @return array<string, float>
      */
@@ -112,19 +113,67 @@ class LoanApplicationService
             );
         }
 
-        $monthlyInterest = $principalAmount * ($monthlyInterestRate / 100);
+        $monthlyRate = $monthlyInterestRate / 100;
 
-        $totalInterest = $monthlyInterest * $termMonths;
+        // Calculate the fixed monthly installment.
+        if ($monthlyRate === 0.0) {
+            $monthlyAmortization = round(
+                $principalAmount / $termMonths,
+                2
+            );
+        } else {
+            $factor = (1 + $monthlyRate) ** $termMonths;
 
-        $totalPayable = $principalAmount + $totalInterest;
+            $monthlyAmortization = round(
+                $principalAmount
+                    * ($monthlyRate * $factor)
+                    / ($factor - 1),
+                2
+            );
+        }
 
-        $monthlyAmortization = $totalPayable / $termMonths;
+        // Simulate the installments to calculate the rounded totals.
+        $remainingPrincipal = round($principalAmount, 2);
+        $totalInterest = 0.0;
+        $totalPayable = 0.0;
+        $firstMonthInterest = 0.0;
+
+        for ($installment = 1; $installment <= $termMonths; $installment++) {
+            $interestPayment = round(
+                $remainingPrincipal * $monthlyRate,
+                2
+            );
+
+            if ($installment === 1) {
+                $firstMonthInterest = $interestPayment;
+            }
+
+            $principalPayment = $installment === $termMonths
+                ? $remainingPrincipal
+                : min(
+                    round($monthlyAmortization - $interestPayment, 2),
+                    $remainingPrincipal
+                );
+
+            $payment = round(
+                $principalPayment + $interestPayment,
+                2
+            );
+
+            $totalInterest += $interestPayment;
+            $totalPayable += $payment;
+
+            $remainingPrincipal = round(
+                $remainingPrincipal - $principalPayment,
+                2
+            );
+        }
 
         return [
             'principal_amount' => $principalAmount,
-            'monthly_interest' => $monthlyInterest,
-            'total_interest' => $totalInterest,
-            'total_payable' => $totalPayable,
+            'monthly_interest' => $firstMonthInterest,
+            'total_interest' => round($totalInterest, 2),
+            'total_payable' => round($totalPayable, 2),
             'monthly_amortization' => $monthlyAmortization,
         ];
     }
@@ -164,11 +213,15 @@ class LoanApplicationService
             );
         }
 
-        $singleBorrowerLimit = $this->loanService->singleBorrowerLimit($member);
+        $sblDetails = $this->loanService->singleBorrowerLimitDetails($member);
 
-        if ($principalAmount > $singleBorrowerLimit) {
+        if ($principalAmount > $sblDetails['available_sbl']) {
             throw new InvalidArgumentException(
-                'Loan amount exceeds the single borrower limit.'
+                sprintf(
+                    'Loan amount exceeds the available Single Borrower\'s Limit. '
+                    .'Maximum additional loanable amount is ₱%s.',
+                    number_format($sblDetails['available_sbl'], 2)
+                )
             );
         }
 

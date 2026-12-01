@@ -8,7 +8,9 @@ use App\Models\LoanProduct;
 use App\Models\Member;
 use App\Services\Financial\LoanAmortizationService;
 use App\Services\Financial\LoanApplicationService;
+use App\Services\Financial\LoanService;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -18,54 +20,77 @@ class LoanController extends Controller
     public function __construct(
         private readonly LoanApplicationService $loanApplicationService,
         private readonly LoanAmortizationService $loanAmortizationService,
+        private readonly LoanService $loanService,
     ) {}
 
     public function create(): Response
     {
-        return Inertia::render('Loans/Create', [
-            'members' => Member::query()
-                ->where('status', 'active')
-                ->orderBy('last_name')
-                ->get([
-                    'id',
-                    'member_no',
-                    'first_name',
-                    'middle_name',
-                    'last_name',
-                ]),
+        $loanProducts = LoanProduct::query()
+            ->where('is_active', true)
+            ->orderBy('name')
+            ->get();
 
-            'loanProducts' => LoanProduct::query()
-                ->where('is_active', true)
-                ->orderBy('name')
-                ->get(),
+        $members = Member::query()
+            ->where('status', 'active')
+            ->orderBy('last_name')
+            ->get([
+                'id',
+                'member_no',
+                'first_name',
+                'middle_name',
+                'last_name',
+            ]);
+
+        $members->each(
+            fn (Member $member) => $this->appendSblDetails(
+                $member,
+                $loanProducts
+            )
+        );
+
+        return Inertia::render('Loans/Create', [
+            'members' => $members,
+            'loanProducts' => $loanProducts,
         ]);
     }
 
     public function createForMember(Member $member): Response
     {
+        $loanProducts = LoanProduct::query()
+            ->where('is_active', true)
+            ->orderBy('name')
+            ->get([
+                'id',
+                'code',
+                'name',
+                'interest_rate_monthly',
+                'eligibility_requirements',
+            ]);
+
+        $members = Member::query()
+            ->where('status', 'active')
+            ->orderBy('last_name')
+            ->orderBy('first_name')
+            ->get([
+                'id',
+                'member_no',
+                'first_name',
+                'middle_name',
+                'last_name',
+            ]);
+
+        $members->each(
+            fn (Member $item) => $this->appendSblDetails(
+                $item,
+                $loanProducts
+            )
+        );
+
+        $this->appendSblDetails($member, $loanProducts);
+
         return Inertia::render('Loans/Create', [
-            'members' => Member::query()
-                ->where('status', 'active')
-                ->orderBy('last_name')
-                ->orderBy('first_name')
-                ->get([
-                    'id',
-                    'member_no',
-                    'first_name',
-                    'middle_name',
-                    'last_name',
-                ]),
-
-            'loanProducts' => LoanProduct::query()
-                ->where('is_active', true)
-                ->orderBy('name')
-                ->get([
-                    'id',
-                    'code',
-                    'name',
-                    'eligibility_requirements',
-                ]),
-
+            'members' => $members,
+            'loanProducts' => $loanProducts,
             'selectedMember' => $member,
         ]);
     }
@@ -193,15 +218,56 @@ class LoanController extends Controller
             );
         }
 
-        $loan->update([
-            'status' => 'released',
-            'release_date' => now(),
-        ]);
+        DB::transaction(function () use ($loan): void {
+            $loan->update([
+                'status' => 'released',
+                'release_date' => now(),
+            ]);
 
-        $this->loanAmortizationService->generate($loan->fresh());
+            $this->loanAmortizationService->generate($loan->fresh());
+        });
 
         return redirect()
             ->route('loans.show', $loan)
             ->with('success', 'Loan released and amortization schedule generated successfully.');
+    }
+
+    /**
+     * Attach SBL and product-specific loan limits to a member.
+     */
+    private function appendSblDetails(
+        Member $member,
+        $loanProducts,
+    ): Member {
+        $member->setAttribute(
+            'sbl_details',
+            $this->loanService->singleBorrowerLimitDetails($member)
+        );
+
+        $productLimits = $loanProducts->mapWithKeys(
+            function (LoanProduct $loanProduct) use ($member): array {
+                try {
+                    $maximum = $this->loanService->maximumLoanableAmount(
+                        $member,
+                        $loanProduct
+                    );
+                } catch (\InvalidArgumentException) {
+                    // For products whose maximum requires additional
+                    // eligibility information, such as LAB.
+                    $maximum = null;
+                }
+
+                return [
+                    $loanProduct->code => $maximum,
+                ];
+            }
+        );
+
+        $member->setAttribute(
+            'loan_product_limits',
+            $productLimits
+        );
+
+        return $member;
     }
 }

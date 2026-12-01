@@ -643,7 +643,7 @@ const primaryAddress = (member: Member) => {
                             class="border-b last:border-0"
                         >
                             <td class="px-3 py-2">
-                                {{ transaction.transaction_date }}
+                                {{ formatDate(transaction.transaction_date) }}
                             </td>
                             <td class="px-3 py-2 capitalize">
                                 {{
@@ -796,11 +796,7 @@ const primaryAddress = (member: Member) => {
                                 class="border-b last:border-b-0"
                             >
                                 <td class="px-4 py-3">
-                                    {{
-                                        new Date(
-                                            transaction.transaction_date,
-                                        ).toLocaleDateString('en-PH')
-                                    }}
+                                    {{ formatDate(transaction.transaction_date) }}
                                 </td>
                                 <td class="px-4 py-3 capitalize">
                                     {{ transaction.transaction_type }}

@@ -556,6 +556,7 @@ class LoanPaymentServiceTest extends TestCase
             amount: 20.00,
             paymentDate: '2026-10-28',
             referenceNo: 'OR-DUPLICATE-001',
+            paymentMethod: 'bank_transfer',
         );
 
         $this->expectException(InvalidArgumentException::class);
@@ -568,6 +569,7 @@ class LoanPaymentServiceTest extends TestCase
             amount: 20.00,
             paymentDate: '2026-10-28',
             referenceNo: 'OR-DUPLICATE-001',
+            paymentMethod: 'bank_transfer',
         );
     }
 
@@ -581,6 +583,7 @@ class LoanPaymentServiceTest extends TestCase
             amount: 20.00,
             paymentDate: '2026-10-28',
             referenceNo: 'OR-CROSS-TYPE-001',
+            paymentMethod: 'bank_transfer',
         );
 
         $this->expectException(InvalidArgumentException::class);
@@ -593,6 +596,7 @@ class LoanPaymentServiceTest extends TestCase
             amount: 20.00,
             paymentDate: '2026-10-28',
             referenceNo: 'OR-CROSS-TYPE-001',
+            paymentMethod: 'bank_transfer',
         );
     }
 
@@ -777,6 +781,108 @@ class LoanPaymentServiceTest extends TestCase
 
         $this->fail(
             'A loan with payment records should not be deletable.'
+        );
+    }
+
+    public function test_it_allows_duplicate_cash_references_for_the_same_loan(): void
+    {
+        $loan = $this->createReleasedLoan();
+
+        $reference = 'CASH-DUPLICATE-001';
+
+        $firstPayment = $this->service->recordPayment(
+            loan: $loan,
+            amount: 20.00,
+            paymentDate: '2026-10-28',
+            referenceNo: $reference,
+            paymentMethod: 'cash',
+        );
+
+        $secondPayment = $this->service->recordPayment(
+            loan: $loan,
+            amount: 20.00,
+            paymentDate: '2026-10-28',
+            referenceNo: $reference,
+            paymentMethod: 'cash',
+        );
+
+        $this->assertSame($reference, $firstPayment->reference_no);
+        $this->assertSame($reference, $secondPayment->reference_no);
+
+        $this->assertSame(
+            2,
+            LoanPayment::query()
+                ->where('loan_id', $loan->id)
+                ->where('reference_no', $reference)
+                ->count(),
+        );
+    }
+
+    public function test_it_allows_duplicate_cash_references_for_restructuring_payments(): void
+    {
+        $loan = $this->createReleasedLoan();
+        $this->createApprovedRestructuring($loan);
+
+        $reference = 'CASH-RESTRUCTURED-001';
+
+        $this->service->recordRestructuringPayment(
+            loan: $loan,
+            amount: 20.00,
+            paymentDate: '2026-10-28',
+            referenceNo: $reference,
+            paymentMethod: 'cash',
+        );
+
+        $payments = $this->service->recordRestructuringPayment(
+            loan: $loan,
+            amount: 20.00,
+            paymentDate: '2026-10-28',
+            referenceNo: $reference,
+            paymentMethod: 'cash',
+        );
+
+        $this->assertCount(1, $payments);
+
+        $this->assertSame(
+            2,
+            LoanPayment::query()
+                ->where('loan_id', $loan->id)
+                ->where('reference_no', $reference)
+                ->count(),
+        );
+    }
+
+    public function test_it_allows_same_cash_reference_for_regular_and_restructuring_payments(): void
+    {
+        $loan = $this->createReleasedLoan();
+        $this->createApprovedRestructuring($loan);
+
+        $reference = 'CASH-CROSS-TYPE-001';
+
+        $this->service->recordPayment(
+            loan: $loan,
+            amount: 20.00,
+            paymentDate: '2026-10-28',
+            referenceNo: $reference,
+            paymentMethod: 'cash',
+        );
+
+        $payments = $this->service->recordRestructuringPayment(
+            loan: $loan,
+            amount: 20.00,
+            paymentDate: '2026-10-28',
+            referenceNo: $reference,
+            paymentMethod: 'cash',
+        );
+
+        $this->assertCount(1, $payments);
+
+        $this->assertSame(
+            2,
+            LoanPayment::query()
+                ->where('loan_id', $loan->id)
+                ->where('reference_no', $reference)
+                ->count(),
         );
     }
 

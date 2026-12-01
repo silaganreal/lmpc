@@ -26,28 +26,24 @@ class TrialBalanceController extends Controller
                 '=',
                 'journal_entry_lines.chart_of_account_id'
             )
-            ->leftJoin(
-                'journal_entries',
-                'journal_entry_lines.journal_entry_id',
-                '=',
-                'journal_entries.id'
-            )
+            ->leftJoin('journal_entries', function ($join) use ($asOfDate) {
+                $join->on(
+                    'journal_entry_lines.journal_entry_id',
+                    '=',
+                    'journal_entries.id'
+                )
+                    ->whereIn('journal_entries.status', [
+                        'posted',
+                        'reversed',
+                    ])
+                    ->whereDate(
+                        'journal_entries.entry_date',
+                        '<=',
+                        $asOfDate
+                    );
+            })
             ->where('chart_of_accounts.is_active', true)
             ->where('chart_of_accounts.is_posting_allowed', true)
-            ->where(function ($query) use ($asOfDate) {
-                $query->whereNull('journal_entries.id')
-                    ->orWhere(function ($query) use ($asOfDate) {
-                        $query->whereIn('journal_entries.status', [
-                            'posted',
-                            'reversed',
-                        ])
-                            ->whereDate(
-                                'journal_entries.entry_date',
-                                '<=',
-                                $asOfDate
-                            );
-                    });
-            })
             ->select([
                 'chart_of_accounts.id',
                 'chart_of_accounts.account_code',
@@ -56,8 +52,28 @@ class TrialBalanceController extends Controller
                 'chart_of_accounts.normal_balance',
             ])
             ->selectRaw('
-                COALESCE(SUM(journal_entry_lines.debit), 0) as total_debit,
-                COALESCE(SUM(journal_entry_lines.credit), 0) as total_credit
+                COALESCE(
+                    SUM(
+                        CASE
+                            WHEN journal_entries.id IS NOT NULL
+                            THEN journal_entry_lines.debit
+                            ELSE 0
+                        END
+                    ),
+                    0
+                ) as total_debit
+            ')
+            ->selectRaw('
+                COALESCE(
+                    SUM(
+                        CASE
+                            WHEN journal_entries.id IS NOT NULL
+                            THEN journal_entry_lines.credit
+                            ELSE 0
+                        END
+                    ),
+                    0
+                ) as total_credit
             ')
             ->groupBy(
                 'chart_of_accounts.id',

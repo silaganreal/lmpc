@@ -46,4 +46,12 @@ class ChartOfAccount extends Model
     {
         return $this->hasMany(ChartOfAccount::class, 'parent_id');
     }
+
+    /**
+     * @return HasMany<FinancialStatementAccountMapping, $this>
+     */
+    public function financialStatementMappings(): HasMany
+    {
+        return $this->hasMany(FinancialStatementAccountMapping::class, 'chart_of_account_id');
+    }
 }

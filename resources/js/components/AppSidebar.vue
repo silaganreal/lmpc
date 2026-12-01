@@ -74,6 +74,21 @@ const accountingNavItems: NavItem[] = [
         href: '/accounting/trial-balance',
         icon: Calculator,
     },
+    {
+        title: 'Balance Sheet',
+        href: '/accounting/balance-sheet',
+        icon: FileBarChart,
+    },
+    {
+        title: 'Financial Statement Mapping',
+        href: '/accounting/financial-statement-mapping',
+        icon: ListTree,
+    },
+    {
+        title: 'Income Statement',
+        href: '/accounting/income-statement',
+        icon: FileBarChart,
+    },
 ];
 </script>
 

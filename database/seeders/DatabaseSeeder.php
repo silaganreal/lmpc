@@ -15,9 +15,11 @@ class DatabaseSeeder extends Seeder
     public function run(): void
     {
         $this->call([
+            // DevelopmentSeeder::class,
             LoanProductSeeder::class,
             ChartOfAccountSeeder::class,
-            // DevelopmentSeeder::class,
+            FinancialStatementSeeder::class,
+            FinancialStatementAccountMappingSeeder::class,
         ]);
     }
 }

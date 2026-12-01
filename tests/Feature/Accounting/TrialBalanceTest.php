@@ -214,6 +214,13 @@ class TrialBalanceTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Accounting/Trial-Balance/Index')
+                ->has('accounts', 2)
+                ->where('accounts.0.account_code', '1000')
+                ->where('accounts.0.debit_balance', 0)
+                ->where('accounts.0.credit_balance', 0)
+                ->where('accounts.1.account_code', '2000')
+                ->where('accounts.1.debit_balance', 0)
+                ->where('accounts.1.credit_balance', 0)
                 ->where('summary.total_debits', 0)
                 ->where('summary.total_credits', 0)
                 ->where('summary.is_balanced', true)

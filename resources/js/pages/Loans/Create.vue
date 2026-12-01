@@ -3,18 +3,28 @@ import { computed } from 'vue';
 import { Head, useForm } from '@inertiajs/vue3';
 import { route } from 'ziggy-js';
 
+interface SblDetails {
+    cbu_balance: number;
+    sbl_limit: number;
+    existing_loan_exposure: number;
+    available_sbl: number;
+}
+
 interface Member {
     id: number;
     member_no: string;
     first_name: string;
     middle_name: string | null;
     last_name: string;
+    sbl_details: SblDetails;
+    loan_product_limits: Record<string, number | null>;
 }
 
 interface LoanProduct {
     id: number;
     code: string;
     name: string;
+    interest_rate_monthly: string | number;
     eligibility_requirements?: string | null;
 }
 
@@ -41,6 +51,36 @@ const selectedMember = computed(() => {
     );
 });
 
+const selectedSbl = computed(() => {
+    return selectedMember.value?.sbl_details ?? null;
+});
+
+const selectedProductMaximum = computed(() => {
+    if (!selectedMember.value || !selectedProduct.value) {
+        return null;
+    }
+
+    return (
+        selectedMember.value.loan_product_limits[
+            selectedProduct.value.code
+        ] ?? null
+    );
+});
+
+const maximumAllowedApplication = computed(() => {
+    if (
+        !selectedSbl.value ||
+        selectedProductMaximum.value === null
+    ) {
+        return null;
+    }
+
+    return Math.min(
+        selectedSbl.value.available_sbl,
+        selectedProductMaximum.value,
+    );
+});
+
 const selectedProduct = computed(() => {
     return props.loanProducts.find(
         (product) => String(product.id) === String(form.loan_product_id),
@@ -56,7 +96,16 @@ const termMonths = computed(() => {
 });
 
 const cbuRetention = computed(() => {
-    return principalAmount.value * 0.03;
+    if (
+        !selectedProduct.value ||
+        !['PROVIDENTIAL_1', 'PROVIDENTIAL_2', 'EMERGENCY'].includes(
+            selectedProduct.value.code,
+        )
+    ) {
+        return 0;
+    }
+
+    return Math.round(principalAmount.value * 0.035 * 100) / 100;
 });
 
 const serviceFee = computed(() => {
@@ -68,7 +117,21 @@ const notarialFee = computed(() => {
 });
 
 const insurancePremium = computed(() => {
-    return 0;
+    if (
+        !selectedProduct.value ||
+        selectedProduct.value.code === 'LAB'
+    ) {
+        return 0;
+    }
+
+    return (
+        Math.round(
+            principalAmount.value *
+                0.012 *
+                (termMonths.value / 12) *
+                100,
+        ) / 100
+    );
 });
 
 const totalDeductions = computed(() => {
@@ -82,6 +145,80 @@ const totalDeductions = computed(() => {
 
 const netProcess = computed(() => {
     return Math.max(0, principalAmount.value - totalDeductions.value);
+});
+
+const amortizationEstimate = computed(() => {
+    const principal = principalAmount.value;
+    const months = termMonths.value;
+
+    if (
+        !selectedProduct.value ||
+        principal <= 0 ||
+        !Number.isInteger(months) ||
+        months <= 0
+    ) {
+        return null;
+    }
+
+    const monthlyRate =
+        Number(selectedProduct.value.interest_rate_monthly) / 100;
+
+    if (!Number.isFinite(monthlyRate) || monthlyRate < 0) {
+        return null;
+    }
+
+    const roundMoney = (value: number) =>
+        Math.round((value + Number.EPSILON) * 100) / 100;
+
+    let monthlyAmortization: number;
+
+    if (monthlyRate === 0) {
+        monthlyAmortization = roundMoney(principal / months);
+    } else {
+        const factor = (1 + monthlyRate) ** months;
+
+        monthlyAmortization = roundMoney(
+            principal *
+                ((monthlyRate * factor) / (factor - 1)),
+        );
+    }
+
+    let remainingBalance = principal;
+    let totalInterest = 0;
+    let totalPayable = 0;
+
+    for (let installment = 1; installment <= months; installment++) {
+        const beginningBalance = remainingBalance;
+
+        const interest = roundMoney(
+            beginningBalance * monthlyRate,
+        );
+
+        let principalPayment = roundMoney(
+            monthlyAmortization - interest,
+        );
+
+        // Adjust the final installment to clear the remaining principal.
+        if (installment === months) {
+            principalPayment = roundMoney(remainingBalance);
+        }
+
+        const totalDue = roundMoney(principalPayment + interest);
+
+        remainingBalance = roundMoney(
+            remainingBalance - principalPayment,
+        );
+
+        totalInterest = roundMoney(totalInterest + interest);
+        totalPayable = roundMoney(totalPayable + totalDue);
+    }
+
+    return {
+        monthlyAmortization,
+        totalInterest,
+        totalPayable,
+        monthlyRate: monthlyRate * 100,
+    };
 });
 
 const formatCurrency = (value: number) => {
@@ -301,6 +438,13 @@ const submit = () => {
                                             {{ selectedProduct.code }}
                                         </p>
 
+                                        <p class="text-muted-foreground mt-1 text-xs">
+                                            Monthly Interest Rate:
+                                            <span class="font-medium text-foreground">
+                                                {{ Number(selectedProduct.interest_rate_monthly).toFixed(2) }}%
+                                            </span>
+                                        </p>
+
                                         <p
                                             v-if="
                                                 selectedProduct.eligibility_requirements
@@ -393,6 +537,106 @@ const submit = () => {
                                     >
                                         {{ form.errors.principal_amount }}
                                     </p>
+                                </div>
+
+                                <!-- Single Borrower's Limit -->
+                                <div
+                                    v-if="selectedSbl"
+                                    class="mt-2 rounded-lg border border-primary/20 bg-primary/5 p-3"
+                                >
+                                    <div class="flex items-center justify-between gap-2">
+                                        <p class="text-sm font-semibold">
+                                            Single Borrower's Limit (SBL)
+                                        </p>
+
+                                        <span class="text-xs font-medium text-primary">
+                                            4× CBU
+                                        </span>
+                                    </div>
+
+                                    <div class="mt-3 space-y-2 text-sm">
+                                        <div class="flex justify-between gap-4">
+                                            <span class="text-muted-foreground">
+                                                CBU Balance
+                                            </span>
+
+                                            <span class="font-medium">
+                                                {{ formatCurrency(selectedSbl.cbu_balance) }}
+                                            </span>
+                                        </div>
+
+                                        <div class="flex justify-between gap-4">
+                                            <span class="text-muted-foreground">
+                                                Maximum SBL
+                                            </span>
+
+                                            <span class="font-medium">
+                                                {{ formatCurrency(selectedSbl.sbl_limit) }}
+                                            </span>
+                                        </div>
+
+                                        <div class="flex justify-between gap-4">
+                                            <span class="text-muted-foreground">
+                                                Existing Loan Exposure
+                                            </span>
+
+                                            <span class="font-medium">
+                                                {{ formatCurrency(selectedSbl.existing_loan_exposure) }}
+                                            </span>
+                                        </div>
+
+                                        <div class="flex justify-between gap-4 border-t pt-2">
+                                            <span class="font-semibold">
+                                                Available SBL
+                                            </span>
+
+                                            <span class="font-bold text-primary">
+                                                {{ formatCurrency(selectedSbl.available_sbl) }}
+                                            </span>
+                                        </div>
+
+                                        <div class="space-y-2 border-t pt-3">
+                                            <div class="flex justify-between gap-4">
+                                                <span class="text-muted-foreground">
+                                                    Maximum Loanable Amount
+                                                </span>
+
+                                                <span
+                                                    v-if="selectedProductMaximum !== null"
+                                                    class="font-medium"
+                                                >
+                                                    {{ formatCurrency(selectedProductMaximum) }}
+                                                </span>
+
+                                                <span
+                                                    v-else
+                                                    class="text-xs text-muted-foreground"
+                                                >
+                                                    Requires eligibility assessment
+                                                </span>
+                                            </div>
+
+                                            <div class="flex justify-between gap-4">
+                                                <span class="font-semibold">
+                                                    Maximum Allowed Application
+                                                </span>
+
+                                                <span
+                                                    v-if="maximumAllowedApplication !== null"
+                                                    class="font-bold text-primary"
+                                                >
+                                                    {{ formatCurrency(maximumAllowedApplication) }}
+                                                </span>
+
+                                                <span
+                                                    v-else
+                                                    class="text-xs text-muted-foreground"
+                                                >
+                                                    Subject to assessment
+                                                </span>
+                                            </div>
+                                        </div>
+                                    </div>
                                 </div>
 
                                 <!-- Term -->
@@ -710,6 +954,71 @@ const submit = () => {
                                     <span class="font-semibold">
                                         {{ termMonths }} months
                                     </span>
+                                </div>
+
+                                <!-- Amortization Estimate -->
+                                <div
+                                    v-if="amortizationEstimate"
+                                    class="space-y-3 rounded-lg border p-4"
+                                >
+                                    <div>
+                                        <p class="text-sm font-semibold">
+                                            Estimated Repayment
+                                        </p>
+
+                                        <p class="text-muted-foreground mt-1 text-xs">
+                                            Based on diminishing balance interest
+                                        </p>
+                                    </div>
+
+                                    <div class="space-y-3 text-sm">
+                                        <div class="flex items-center justify-between gap-4">
+                                            <span class="text-muted-foreground">
+                                                Monthly Amortization
+                                            </span>
+
+                                            <span class="text-primary font-bold">
+                                                {{
+                                                    formatCurrency(
+                                                        amortizationEstimate.monthlyAmortization,
+                                                    )
+                                                }}
+                                            </span>
+                                        </div>
+
+                                        <div class="flex items-center justify-between gap-4">
+                                            <span class="text-muted-foreground">
+                                                Total Interest
+                                            </span>
+
+                                            <span class="font-medium">
+                                                {{
+                                                    formatCurrency(
+                                                        amortizationEstimate.totalInterest,
+                                                    )
+                                                }}
+                                            </span>
+                                        </div>
+
+                                        <div class="flex items-center justify-between gap-4 border-t pt-3">
+                                            <span class="font-medium">
+                                                Total Payable
+                                            </span>
+
+                                            <span class="font-bold">
+                                                {{
+                                                    formatCurrency(
+                                                        amortizationEstimate.totalPayable,
+                                                    )
+                                                }}
+                                            </span>
+                                        </div>
+                                    </div>
+
+                                    <p class="text-muted-foreground text-xs leading-5">
+                                        The monthly amortization is an estimate. The final installment
+                                        may be adjusted slightly to reconcile rounding differences.
+                                    </p>
                                 </div>
 
                                 <!-- Notice -->

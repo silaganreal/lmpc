@@ -35,13 +35,40 @@ class LoanService
     }
 
     /**
-     * Determine the Single Borrowers Limit.
+     * Calculate the member's Single Borrower's Limit details.
+     *
+     * @return array{
+     *     cbu_balance: float,
+     *     sbl_limit: float,
+     *     existing_loan_exposure: float,
+     *     available_sbl: float
+     * }
      */
-    public function singleBorrowerLimit(Member $member): float
+    public function singleBorrowerLimitDetails(Member $member): array
     {
-        $cbuBalance = (float) ($member->cbuAccount->current_balance ?? 0);
+        $cbuBalance = (float) ($member->cbuAccount?->current_balance ?? 0);
 
-        return $cbuBalance * 4;
+        $sblLimit = round($cbuBalance * 4, 2);
+
+        $existingLoanExposure = (float) $member->loans()
+            ->whereNotIn('status', [
+                'fully_paid',
+                'cancelled',
+                'rejected',
+            ])
+            ->sum('outstanding_principal');
+
+        $availableSbl = max(
+            0,
+            round($sblLimit - $existingLoanExposure, 2)
+        );
+
+        return [
+            'cbu_balance' => $cbuBalance,
+            'sbl_limit' => $sblLimit,
+            'existing_loan_exposure' => round($existingLoanExposure, 2),
+            'available_sbl' => $availableSbl,
+        ];
     }
 
     public function canAvailProvidentialTwo(Member $member): bool

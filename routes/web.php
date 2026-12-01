@@ -1,7 +1,10 @@
 <?php
 
+use App\Http\Controllers\Accounting\BalanceSheetController;
 use App\Http\Controllers\Accounting\ChartOfAccountController;
+use App\Http\Controllers\Accounting\FinancialStatementMappingController;
 use App\Http\Controllers\Accounting\GeneralLedgerController;
+use App\Http\Controllers\Accounting\IncomeStatementController;
 use App\Http\Controllers\Accounting\JournalEntryController;
 use App\Http\Controllers\Accounting\TrialBalanceController;
 use App\Http\Controllers\CbuController;
@@ -166,6 +169,27 @@ Route::middleware(['auth'])->group(function () {
     // Trial Balance
     Route::get('/accounting/trial-balance', [TrialBalanceController::class, 'index'])
         ->name('accounting.trial-balance.index');
+
+    // Balance Sheet
+    Route::get('/accounting/balance-sheet', [BalanceSheetController::class, 'index'])
+        ->name('accounting.balance-sheet.index');
+
+    // Income Statement
+    Route::get('/accounting/income-statement', [IncomeStatementController::class, 'index'])
+        ->name('accounting.income-statement.index');
+
+    // Financial Statement Mapping
+    Route::get('/accounting/financial-statement-mapping', [FinancialStatementMappingController::class, 'index'])
+        ->name('accounting.financial-statement-mapping.index');
+
+    Route::post('/accounting/financial-statement-mapping', [FinancialStatementMappingController::class, 'store'])
+        ->name('accounting.financial-statement-mapping.store');
+
+    Route::patch('/accounting/financial-statement-mapping/{mapping}', [FinancialStatementMappingController::class, 'update'])
+        ->name('accounting.financial-statement-mapping.update');
+
+    Route::delete('/accounting/financial-statement-mapping/{mapping}', [FinancialStatementMappingController::class, 'destroy'])
+        ->name('accounting.financial-statement-mapping.destroy');
 });
 
 require __DIR__.'/settings.php';

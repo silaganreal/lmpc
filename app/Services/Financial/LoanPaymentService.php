@@ -36,12 +36,6 @@ class LoanPaymentService
             );
         }
 
-        // if ($amount <= 0) {
-        //     throw new InvalidArgumentException(
-        //         'Payment amount must be greater than zero.'
-        //     );
-        // }
-
         if (! is_finite($amount) || $amount <= 0) {
             throw new InvalidArgumentException(
                 'Payment amount must be greater than zero.'
@@ -83,6 +77,7 @@ class LoanPaymentService
             $this->ensureUniquePaymentReference(
                 (int) $loan->id,
                 $referenceNo,
+                $paymentMethod,
             );
 
             $remainingPayment = round($amount, 2);
@@ -124,12 +119,6 @@ class LoanPaymentService
                 $totalPrincipal += $result['principal'];
             }
 
-            // if ($remainingPayment > 0) {
-            //     throw new InvalidArgumentException(
-            //         'Payment amount exceeds the remaining amount due on this loan.'
-            //     );
-            // }
-
             $appliedAmount = round($amount - $remainingPayment, 2);
             $excessAmount = round($remainingPayment, 2);
 
@@ -170,129 +159,6 @@ class LoanPaymentService
             return $payment;
         });
     }
-
-    /**
-     * Record a payment against an approved restructuring schedule.
-     *
-     * @return Collection<int, LoanPayment>
-     */
-    // public function recordRestructuringPayment(
-    //     Loan $loan,
-    //     float $amount,
-    //     string $paymentDate,
-    //     ?string $referenceNo = null,
-    //     string $paymentMethod = 'cash',
-    //     ?string $remarks = null,
-    //     ?int $createdBy = null,
-    // ): Collection {
-    //     if ($amount <= 0) {
-    //         throw new InvalidArgumentException(
-    //             'Payment amount must be greater than zero.'
-    //         );
-    //     }
-
-    //     return DB::transaction(function () use (
-    //         $loan,
-    //         $amount,
-    //         $paymentDate,
-    //         $referenceNo,
-    //         $paymentMethod,
-    //         $remarks,
-    //         $createdBy,
-    //     ): Collection {
-    //         $loan = Loan::query()
-    //             ->whereKey($loan->id)
-    //             ->lockForUpdate()
-    //             ->firstOrFail();
-
-    //         $restructuring = LoanRestructuring::query()
-    //             ->where('loan_id', $loan->id)
-    //             ->where('status', 'approved')
-    //             ->whereHas('amortizations', function ($query): void {
-    //                 $query->whereIn('status', ['pending', 'partial']);
-    //             })
-    //             ->latest('restructured_at')
-    //             ->lockForUpdate()
-    //             ->first();
-
-    //         if (! $restructuring) {
-    //             throw new InvalidArgumentException(
-    //                 'This loan has no approved restructuring with unpaid installments.'
-    //             );
-    //         }
-
-    //         $amortizations = LoanRestructuringAmortization::query()
-    //             ->where('loan_restructuring_id', $restructuring->id)
-    //             ->whereIn('status', ['pending', 'partial'])
-    //             ->orderBy('installment_no')
-    //             ->lockForUpdate()
-    //             ->get();
-
-    //         $remainingPayment = round($amount, 2);
-    //         $payments = collect();
-
-    //         foreach ($amortizations as $amortization) {
-    //             if ($remainingPayment <= 0) {
-    //                 break;
-    //             }
-
-    //             $result = $this->allocateToRestructuringAmortization(
-    //                 $amortization,
-    //                 $remainingPayment,
-    //                 Carbon::parse($paymentDate)->toDateString(),
-    //             );
-
-    //             if ($result['applied'] <= 0) {
-    //                 continue;
-    //             }
-
-    //             $payment = LoanPayment::create([
-    //                 'loan_id' => $loan->id,
-    //                 'loan_restructuring_amortization_id' => $amortization->id,
-    //                 'payment_date' => Carbon::parse($paymentDate)->toDateString(),
-    //                 'reference_no' => $referenceNo,
-    //                 'principal_amount' => $result['principal'],
-    //                 'interest_amount' => $result['interest'],
-    //                 'penalty_amount' => 0,
-    //                 'total_amount' => $result['applied'],
-    //                 'payment_method' => $paymentMethod,
-    //                 'remarks' => $remarks,
-    //                 'created_by' => $createdBy,
-    //             ]);
-
-    //             $payments->push($payment);
-
-    //             $remainingPayment = round(
-    //                 $remainingPayment - $result['applied'],
-    //                 2,
-    //             );
-    //         }
-
-    //         if ($payments->isEmpty()) {
-    //             throw new InvalidArgumentException(
-    //                 'No unpaid restructuring installment could receive this payment.'
-    //             );
-    //         }
-
-    //         if ($remainingPayment > 0) {
-    //             $loan->loadMissing('member');
-
-    //             $this->cbuService->creditLoanPaymentExcess(
-    //                 member: $loan->member,
-    //                 amount: $remainingPayment,
-    //                 transactionDate: Carbon::parse($paymentDate)->toDateString(),
-    //                 referenceNo: $referenceNo,
-    //                 description: sprintf(
-    //                     'Excess from restructured loan payment for loan %s.',
-    //                     $loan->loan_no,
-    //                 ),
-    //                 createdBy: $createdBy,
-    //             );
-    //         }
-
-    //         return $payments;
-    //     });
-    // }
 
     /**
      * Record a payment against an approved restructuring schedule.
@@ -341,6 +207,7 @@ class LoanPaymentService
             $this->ensureUniquePaymentReference(
                 (int) $loan->id,
                 $referenceNo,
+                $paymentMethod,
             );
 
             $restructuring = LoanRestructuring::query()
@@ -689,13 +556,21 @@ class LoanPaymentService
     }
 
     /**
-     * Reject a payment reference already used for this loan.
+     * Reject duplicate payment references for non-cash payments
+     * within the same loan, including regular and restructured payments.
+     *
+     * Cash payments and empty references are exempt.
      */
     private function ensureUniquePaymentReference(
         int $loanId,
         ?string $referenceNo,
+        string $paymentMethod,
     ): void {
-        if ($referenceNo === null || trim($referenceNo) === '') {
+        if (
+            strtolower(trim($paymentMethod)) === 'cash'
+            || $referenceNo === null
+            || trim($referenceNo) === ''
+        ) {
             return;
         }
 

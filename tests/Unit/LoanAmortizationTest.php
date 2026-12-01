@@ -7,7 +7,7 @@ use Tests\TestCase;
 
 class LoanAmortizationTest extends TestCase
 {
-    public function test_calculates_monthly_interest(): void
+    public function test_calculates_first_month_interest(): void
     {
         $result = app(LoanApplicationService::class)->calculateAmortization(
             principalAmount: 100_000,
@@ -15,10 +15,10 @@ class LoanAmortizationTest extends TestCase
             termMonths: 12,
         );
 
-        $this->assertEquals(2_000.0, $result['monthly_interest']);
+        $this->assertEquals(2_000.00, $result['monthly_interest']);
     }
 
-    public function test_calculates_total_interest(): void
+    public function test_calculates_diminishing_balance_total_interest(): void
     {
         $result = app(LoanApplicationService::class)->calculateAmortization(
             principalAmount: 100_000,
@@ -26,10 +26,10 @@ class LoanAmortizationTest extends TestCase
             termMonths: 12,
         );
 
-        $this->assertEquals(24_000.0, $result['total_interest']);
+        $this->assertEquals(13_471.53, $result['total_interest']);
     }
 
-    public function test_calculates_total_payable(): void
+    public function test_calculates_total_payable_using_diminishing_balance(): void
     {
         $result = app(LoanApplicationService::class)->calculateAmortization(
             principalAmount: 100_000,
@@ -37,24 +37,24 @@ class LoanAmortizationTest extends TestCase
             termMonths: 12,
         );
 
-        $this->assertEquals(124_000.0, $result['total_payable']);
+        $this->assertEquals(113_471.53, $result['total_payable']);
     }
 
-    public function test_calculates_monthly_amortization(): void
+    public function test_calculates_fixed_monthly_amortization(): void
     {
         $result = app(LoanApplicationService::class)->calculateAmortization(
-            principalAmount: 100_000,
+            principalAmount: 4_000,
             monthlyInterestRate: 2.00,
             termMonths: 12,
         );
 
         $this->assertEquals(
-            10_333.333333333334,
+            378.24,
             $result['monthly_amortization']
         );
     }
 
-    public function test_calculates_providential_one_rate(): void
+    public function test_calculates_providential_one_diminishing_balance(): void
     {
         $result = app(LoanApplicationService::class)->calculateAmortization(
             principalAmount: 50_000,
@@ -62,9 +62,22 @@ class LoanAmortizationTest extends TestCase
             termMonths: 12,
         );
 
-        $this->assertEquals(750.0, $result['monthly_interest']);
-        $this->assertEquals(9_000.0, $result['total_interest']);
-        $this->assertEquals(59_000.0, $result['total_payable']);
+        $this->assertEquals(750.00, $result['monthly_interest']);
+        $this->assertEquals(5_007.99, $result['total_interest']);
+        $this->assertEquals(55_007.99, $result['total_payable']);
+    }
+
+    public function test_zero_interest_uses_equal_principal_installments(): void
+    {
+        $result = app(LoanApplicationService::class)->calculateAmortization(
+            principalAmount: 12_000,
+            monthlyInterestRate: 0,
+            termMonths: 12,
+        );
+
+        $this->assertEquals(0.00, $result['monthly_interest']);
+        $this->assertEquals(12_000.00, $result['total_payable']);
+        $this->assertEquals(1_000.00, $result['monthly_amortization']);
     }
 
     public function test_rejects_zero_principal(): void

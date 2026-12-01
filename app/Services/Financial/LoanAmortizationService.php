@@ -13,11 +13,8 @@ class LoanAmortizationService
     /**
      * Generate the amortization schedule for a released loan.
      *
-     * Interest is calculated using:
-     * Outstanding Principal × Annual Interest Rate × Days / 360.
-     *
-     * The stored loan interest rate is monthly, so it is annualized
-     * by multiplying it by 12.
+     * Uses fixed monthly installments with diminishing-balance interest.
+     * Interest is calculated monthly against the outstanding principal.
      */
     public function generate(Loan $loan): void
     {
@@ -37,14 +34,35 @@ class LoanAmortizationService
             $loan->amortizations()->delete();
 
             $principal = round((float) $loan->principal_amount, 2);
-            $monthlyRate = (float) $loan->interest_rate_monthly;
-            $annualRate = ($monthlyRate * 12) / 100;
+            $monthlyRate = (float) $loan->interest_rate_monthly / 100;
             $termMonths = (int) $loan->term_months;
 
-            $basePrincipalPayment = round(
-                $principal / $termMonths,
-                2
-            );
+            if ($principal <= 0) {
+                throw new InvalidArgumentException(
+                    'Loan principal amount must be greater than zero.'
+                );
+            }
+
+            // Calculate the fixed monthly installment.
+            if ($monthlyRate === 0.0) {
+                $fixedMonthlyAmortization = round(
+                    $principal / $termMonths,
+                    2
+                );
+            } else {
+                $factor = (1 + $monthlyRate) ** $termMonths;
+
+                $fixedMonthlyAmortization = round(
+                    $principal
+                        * ($monthlyRate * $factor)
+                        / ($factor - 1),
+                    2
+                );
+            }
+
+            // Keep the loan record consistent with the generated schedule.
+            $loan->monthly_amortization = $fixedMonthlyAmortization;
+            $loan->save();
 
             $remainingPrincipal = $principal;
 
@@ -52,24 +70,34 @@ class LoanAmortizationService
                 ? Carbon::parse($loan->release_date)->startOfDay()
                 : Carbon::today();
 
-            $previousDate = $releaseDate;
+            $firstDueDate = $releaseDate->day <= 15
+                ? $releaseDate->copy()->endOfMonth()
+                : $releaseDate->copy()->addMonthNoOverflow()->endOfMonth();
 
             for ($installment = 1; $installment <= $termMonths; $installment++) {
-                $dueDate = $releaseDate->copy()->addMonthsNoOverflow($installment);
+                $dueDate = $firstDueDate
+                    ->copy()
+                    ->addMonthsNoOverflow($installment - 1)
+                    ->endOfMonth();
 
-                // The final installment reconciles any principal rounding.
-                $principalPayment = $installment === $termMonths
-                    ? $remainingPrincipal
-                    : min($basePrincipalPayment, $remainingPrincipal);
-
-                $principalPayment = round($principalPayment, 2);
-
-                $days = (int) $previousDate->diffInDays($dueDate);
-
+                // Interest is calculated on the remaining principal.
                 $interestPayment = round(
-                    $remainingPrincipal * $annualRate * $days / 360,
+                    $remainingPrincipal * $monthlyRate,
                     2
                 );
+
+                // The final installment clears the remaining balance.
+                $principalPayment = $installment === $termMonths
+                    ? $remainingPrincipal
+                    : min(
+                        round(
+                            $fixedMonthlyAmortization - $interestPayment,
+                            2
+                        ),
+                        $remainingPrincipal
+                    );
+
+                $principalPayment = round($principalPayment, 2);
 
                 $totalDue = round(
                     $principalPayment + $interestPayment,
@@ -96,7 +124,6 @@ class LoanAmortizationService
                 ]);
 
                 $remainingPrincipal = $endingBalance;
-                $previousDate = $dueDate;
             }
         });
     }
