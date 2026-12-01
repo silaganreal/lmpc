@@ -262,17 +262,22 @@ function printReport() {
                         <span>{{ formatCurrency(child.total) }}</span>
                     </div>
 
-                    <div class="mt-3 flex justify-between border-t pt-3 font-bold">
+                    <div
+                        class="mt-3 flex justify-between border-t pt-3 font-bold"
+                    >
                         <span>TOTAL ALLOCATIONS</span>
-                        <span>{{ formatCurrency(summary.total_allocations) }}</span>
+                        <span>{{
+                            formatCurrency(summary.total_allocations)
+                        }}</span>
                     </div>
 
                     <div class="flex justify-between font-bold">
                         <span>REMAINING SURPLUS</span>
-                        <span>{{ formatCurrency(summary.remaining_surplus) }}</span>
+                        <span>{{
+                            formatCurrency(summary.remaining_surplus)
+                        }}</span>
                     </div>
                 </div>
-
             </div>
         </div>
     </div>

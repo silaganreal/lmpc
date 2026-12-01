@@ -108,11 +108,13 @@ class LoanServiceTest extends TestCase
             'opened_at' => now()->toDateString(),
         ]);
 
-        $limit = app(LoanService::class)->singleBorrowerLimit(
+        $details = app(LoanService::class)->singleBorrowerLimitDetails(
             $member->fresh('cbuAccount'),
         );
 
-        $this->assertSame(80_000.0, $limit);
+        $this->assertSame(80_000.0, $details['sbl_limit']);
+        $this->assertSame(0.0, $details['existing_loan_exposure']);
+        $this->assertSame(80_000.0, $details['available_sbl']);
     }
 
     public function test_providential_two_requires_at_least_sixteen_thousand_cbu(): void

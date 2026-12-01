@@ -202,51 +202,6 @@ class LoanApplicationService
             );
         }
 
-        $maximumLoanable = $this->loanService->maximumLoanableAmount(
-            $member,
-            $loanProduct,
-        );
-
-        if ($principalAmount > $maximumLoanable) {
-            throw new InvalidArgumentException(
-                'Loan amount exceeds the member\'s maximum loanable amount.'
-            );
-        }
-
-        $sblDetails = $this->loanService->singleBorrowerLimitDetails($member);
-
-        if ($principalAmount > $sblDetails['available_sbl']) {
-            throw new InvalidArgumentException(
-                sprintf(
-                    'Loan amount exceeds the available Single Borrower\'s Limit. '
-                    .'Maximum additional loanable amount is ₱%s.',
-                    number_format($sblDetails['available_sbl'], 2)
-                )
-            );
-        }
-
-        if (
-            $loanProduct->code === 'PROVIDENTIAL_2'
-            && ! $this->loanService->canAvailProvidentialTwo($member)
-        ) {
-            throw new InvalidArgumentException(
-                'Member does not meet the requirements for Providential 2.'
-            );
-        }
-
-        $deductions = $this->calculateDeductions(
-            $member,
-            $loanProduct,
-            $principalAmount,
-            $termMonths,
-        );
-
-        $amortization = $this->calculateAmortization(
-            $principalAmount,
-            (float) $loanProduct->interest_rate_monthly,
-            $termMonths,
-        );
-
         return DB::transaction(function () use (
             $member,
             $loanProduct,
@@ -255,11 +210,69 @@ class LoanApplicationService
             $purpose,
             $remarks,
             $createdBy,
-            $deductions,
-            $amortization,
         ): Loan {
+            // Lock the member record to prevent simultaneous applications
+            // from using the same available SBL.
+            $lockedMember = Member::query()
+                ->whereKey($member->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            // Ensure the CBU balance is freshly loaded.
+            $lockedMember->unsetRelation('cbuAccount');
+
+            // Check the selected loan product's individual maximum.
+            $maximumLoanable = $this->loanService->maximumLoanableAmount(
+                $lockedMember,
+                $loanProduct,
+            );
+
+            if ($principalAmount > $maximumLoanable) {
+                throw new InvalidArgumentException(
+                    'Loan amount exceeds the member\'s maximum loanable amount.'
+                );
+            }
+
+            // Check the member's remaining SBL across all loan windows.
+            $sblDetails = $this->loanService->singleBorrowerLimitDetails(
+                $lockedMember
+            );
+
+            if ($principalAmount > $sblDetails['available_sbl']) {
+                throw new InvalidArgumentException(
+                    sprintf(
+                        'Loan amount exceeds the available Single Borrower\'s Limit. '
+                        .'Maximum additional loanable amount is ₱%s.',
+                        number_format($sblDetails['available_sbl'], 2)
+                    )
+                );
+            }
+
+            // Providential 2 eligibility.
+            if (
+                $loanProduct->code === 'PROVIDENTIAL_2'
+                && ! $this->loanService->canAvailProvidentialTwo($lockedMember)
+            ) {
+                throw new InvalidArgumentException(
+                    'Member does not meet the requirements for Providential 2.'
+                );
+            }
+
+            $deductions = $this->calculateDeductions(
+                $lockedMember,
+                $loanProduct,
+                $principalAmount,
+                $termMonths,
+            );
+
+            $amortization = $this->calculateAmortization(
+                $principalAmount,
+                (float) $loanProduct->interest_rate_monthly,
+                $termMonths,
+            );
+
             return Loan::create([
-                'member_id' => $member->id,
+                'member_id' => $lockedMember->id,
                 'loan_product_id' => $loanProduct->id,
                 'loan_no' => $this->generateLoanNumber(),
                 'application_date' => Carbon::today(),

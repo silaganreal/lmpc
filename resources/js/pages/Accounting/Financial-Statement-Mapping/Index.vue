@@ -149,16 +149,13 @@ function assignAccount(section: FinancialStatementSection) {
     assignmentForm.section_id = section.id;
     assignmentForm.chart_of_account_id = Number(accountId);
 
-    assignmentForm.post(
-        route('accounting.financial-statement-mapping.store'),
-        {
-            preserveScroll: true,
-            onSuccess: () => {
-                assignmentSelections[section.id] = '';
-                assignmentForm.reset();
-            },
+    assignmentForm.post(route('accounting.financial-statement-mapping.store'), {
+        preserveScroll: true,
+        onSuccess: () => {
+            assignmentSelections[section.id] = '';
+            assignmentForm.reset();
         },
-    );
+    });
 }
 
 function moveAccount(mapping: AccountMapping, sectionId: number) {
@@ -206,9 +203,9 @@ function confirmRemoveMapping() {
 }
 
 function accountTypeLabel(type: string): string {
-    return type.replaceAll('_', ' ').replace(/\b\w/g, (letter) =>
-        letter.toUpperCase(),
-    );
+    return type
+        .replaceAll('_', ' ')
+        .replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 </script>
 
@@ -247,7 +244,7 @@ function accountTypeLabel(type: string): string {
                                 .value as StatementType,
                         )
                     "
-                    class="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                    class="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm shadow-sm focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-none"
                 >
                     <option value="balance_sheet">Balance Sheet</option>
                     <option value="income_statement">Income Statement</option>
@@ -284,10 +281,7 @@ function accountTypeLabel(type: string): string {
             v-if="Object.keys(assignmentForm.errors).length"
             class="rounded-md border border-red-200 bg-red-50 p-4 text-sm text-red-700"
         >
-            <p
-                v-for="(error, key) in assignmentForm.errors"
-                :key="key"
-            >
+            <p v-for="(error, key) in assignmentForm.errors" :key="key">
                 {{ error }}
             </p>
         </div>
@@ -321,7 +315,9 @@ function accountTypeLabel(type: string): string {
                             class="overflow-x-auto"
                         >
                             <table class="w-full text-left text-sm">
-                                <thead class="border-b bg-gray-50 text-gray-600">
+                                <thead
+                                    class="border-b bg-gray-50 text-gray-600"
+                                >
                                     <tr>
                                         <th class="px-3 py-2">Account Code</th>
                                         <th class="px-3 py-2">Account Name</th>
@@ -338,13 +334,24 @@ function accountTypeLabel(type: string): string {
                                         :key="mapping.id"
                                     >
                                         <td class="px-3 py-2 font-medium">
-                                            {{ mapping.chart_of_account?.account_code }}
+                                            {{
+                                                mapping.chart_of_account
+                                                    ?.account_code
+                                            }}
                                         </td>
                                         <td class="px-3 py-2">
-                                            {{ mapping.chart_of_account?.account_name }}
+                                            {{
+                                                mapping.chart_of_account
+                                                    ?.account_name
+                                            }}
                                         </td>
                                         <td class="px-3 py-2">
-                                            {{ accountTypeLabel(mapping.chart_of_account?.account_type ?? '') }}
+                                            {{
+                                                accountTypeLabel(
+                                                    mapping.chart_of_account
+                                                        ?.account_type ?? '',
+                                                )
+                                            }}
                                         </td>
                                         <td class="px-3 py-2">
                                             <select
@@ -353,14 +360,18 @@ function accountTypeLabel(type: string): string {
                                                     moveAccount(
                                                         mapping,
                                                         Number(
-                                                            ($event.target as HTMLSelectElement).value,
+                                                            (
+                                                                $event.target as HTMLSelectElement
+                                                            ).value,
                                                         ),
                                                     )
                                                 "
                                                 class="rounded-md border border-gray-300 px-2 py-1.5 text-sm"
                                             >
                                                 <option
-                                                    v-for="target in compatibleSectionsFor(mapping)"
+                                                    v-for="target in compatibleSectionsFor(
+                                                        mapping,
+                                                    )"
                                                     :key="target.id"
                                                     :value="target.id"
                                                 >
@@ -456,7 +467,9 @@ function accountTypeLabel(type: string): string {
                                 class="overflow-x-auto"
                             >
                                 <table class="w-full text-left text-sm">
-                                    <thead class="border-b bg-gray-50 text-gray-600">
+                                    <thead
+                                        class="border-b bg-gray-50 text-gray-600"
+                                    >
                                         <tr>
                                             <th class="px-3 py-2">
                                                 Account Code
@@ -478,13 +491,25 @@ function accountTypeLabel(type: string): string {
                                             :key="mapping.id"
                                         >
                                             <td class="px-3 py-2 font-medium">
-                                                {{ mapping.chart_of_account?.account_code }}
+                                                {{
+                                                    mapping.chart_of_account
+                                                        ?.account_code
+                                                }}
                                             </td>
                                             <td class="px-3 py-2">
-                                                {{ mapping.chart_of_account?.account_name }}
+                                                {{
+                                                    mapping.chart_of_account
+                                                        ?.account_name
+                                                }}
                                             </td>
                                             <td class="px-3 py-2">
-                                                {{ accountTypeLabel(mapping.chart_of_account?.account_type ?? '') }}
+                                                {{
+                                                    accountTypeLabel(
+                                                        mapping.chart_of_account
+                                                            ?.account_type ??
+                                                            '',
+                                                    )
+                                                }}
                                             </td>
                                             <td class="px-3 py-2">
                                                 <select
@@ -493,14 +518,18 @@ function accountTypeLabel(type: string): string {
                                                         moveAccount(
                                                             mapping,
                                                             Number(
-                                                                ($event.target as HTMLSelectElement).value,
+                                                                (
+                                                                    $event.target as HTMLSelectElement
+                                                                ).value,
                                                             ),
                                                         )
                                                     "
                                                     class="rounded-md border border-gray-300 px-2 py-1.5 text-sm"
                                                 >
                                                     <option
-                                                        v-for="target in compatibleSectionsFor(mapping)"
+                                                        v-for="target in compatibleSectionsFor(
+                                                            mapping,
+                                                        )"
                                                         :key="target.id"
                                                         :value="target.id"
                                                     >
@@ -511,7 +540,9 @@ function accountTypeLabel(type: string): string {
                                             <td class="px-3 py-2 text-right">
                                                 <button
                                                     type="button"
-                                                    @click="removeMapping(mapping)"
+                                                    @click="
+                                                        removeMapping(mapping)
+                                                    "
                                                     class="text-sm font-medium text-red-600 hover:text-red-800"
                                                 >
                                                     Remove
@@ -564,10 +595,7 @@ function accountTypeLabel(type: string): string {
                             </div>
                         </div>
 
-                        <div
-                            v-else
-                            class="p-4 text-sm text-gray-500"
-                        >
+                        <div v-else class="p-4 text-sm text-gray-500">
                             This section is not configured to accept direct
                             account mappings.
                         </div>

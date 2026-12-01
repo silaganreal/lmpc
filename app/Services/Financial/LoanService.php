@@ -46,7 +46,7 @@ class LoanService
      */
     public function singleBorrowerLimitDetails(Member $member): array
     {
-        $cbuBalance = (float) ($member->cbuAccount?->current_balance ?? 0);
+        $cbuBalance = (float) ($member->cbuAccount->current_balance ?? 0);
 
         $sblLimit = round($cbuBalance * 4, 2);
 
@@ -59,7 +59,7 @@ class LoanService
             ->sum('outstanding_principal');
 
         $availableSbl = max(
-            0,
+            0.0,
             round($sblLimit - $existingLoanExposure, 2)
         );
 

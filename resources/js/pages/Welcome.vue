@@ -1,4 +1,3 @@
-
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
 import { dashboard, login } from '@/routes';
@@ -66,7 +65,9 @@ const modules = [
                     </div>
 
                     <div>
-                        <h1 class="text-lg font-bold tracking-wide text-[#18352B]">
+                        <h1
+                            class="text-lg font-bold tracking-wide text-[#18352B]"
+                        >
                             LMPC
                         </h1>
                         <p class="text-xs text-gray-500">
@@ -97,7 +98,7 @@ const modules = [
         <main>
             <section class="relative overflow-hidden bg-[#102C46]">
                 <div
-                    class="absolute -right-24 -top-24 h-80 w-80 rounded-full bg-[#176B50] opacity-20 blur-3xl"
+                    class="absolute -top-24 -right-24 h-80 w-80 rounded-full bg-[#176B50] opacity-20 blur-3xl"
                 ></div>
 
                 <div
@@ -111,17 +112,21 @@ const modules = [
                         <div
                             class="mb-6 inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-2 text-sm text-green-100"
                         >
-                            <span class="h-2 w-2 rounded-full bg-[#D6A84B]"></span>
+                            <span
+                                class="h-2 w-2 rounded-full bg-[#D6A84B]"
+                            ></span>
                             Cooperative Management and Lending System
                         </div>
 
                         <h2
-                            class="max-w-2xl text-4xl font-bold leading-tight tracking-tight text-white sm:text-5xl lg:text-6xl"
+                            class="max-w-2xl text-4xl leading-tight font-bold tracking-tight text-white sm:text-5xl lg:text-6xl"
                         >
                             Empowering Members.
                             <span class="text-[#D6A84B]">
                                 Strengthening
-                                <span class="whitespace-nowrap">Cooperation.</span>
+                                <span class="whitespace-nowrap"
+                                    >Cooperation.</span
+                                >
                             </span>
                         </h2>
 
@@ -130,8 +135,8 @@ const modules = [
                         >
                             A centralized digital platform designed to support
                             cooperative operations, simplify financial
-                            management, and improve the delivery of services
-                            to LMPC members.
+                            management, and improve the delivery of services to
+                            LMPC members.
                         </p>
 
                         <div class="mt-9 flex flex-wrap items-center gap-4">
@@ -170,7 +175,9 @@ const modules = [
                                     <p class="text-sm text-slate-300">
                                         Welcome to
                                     </p>
-                                    <h3 class="mt-1 text-2xl font-bold text-white">
+                                    <h3
+                                        class="mt-1 text-2xl font-bold text-white"
+                                    >
                                         LMPC Digital Services
                                     </h3>
                                 </div>
@@ -186,10 +193,14 @@ const modules = [
                                 <div
                                     class="rounded-xl border border-white/10 bg-white/10 p-5"
                                 >
-                                    <div class="text-2xl font-bold text-[#D6A84B]">
+                                    <div
+                                        class="text-2xl font-bold text-[#D6A84B]"
+                                    >
                                         01
                                     </div>
-                                    <p class="mt-2 text-sm font-semibold text-white">
+                                    <p
+                                        class="mt-2 text-sm font-semibold text-white"
+                                    >
                                         Membership
                                     </p>
                                     <p class="mt-1 text-xs text-slate-300">
@@ -200,10 +211,14 @@ const modules = [
                                 <div
                                     class="rounded-xl border border-white/10 bg-white/10 p-5"
                                 >
-                                    <div class="text-2xl font-bold text-[#D6A84B]">
+                                    <div
+                                        class="text-2xl font-bold text-[#D6A84B]"
+                                    >
                                         02
                                     </div>
-                                    <p class="mt-2 text-sm font-semibold text-white">
+                                    <p
+                                        class="mt-2 text-sm font-semibold text-white"
+                                    >
                                         Savings
                                     </p>
                                     <p class="mt-1 text-xs text-slate-300">
@@ -214,10 +229,14 @@ const modules = [
                                 <div
                                     class="rounded-xl border border-white/10 bg-white/10 p-5"
                                 >
-                                    <div class="text-2xl font-bold text-[#D6A84B]">
+                                    <div
+                                        class="text-2xl font-bold text-[#D6A84B]"
+                                    >
                                         03
                                     </div>
-                                    <p class="mt-2 text-sm font-semibold text-white">
+                                    <p
+                                        class="mt-2 text-sm font-semibold text-white"
+                                    >
                                         Lending
                                     </p>
                                     <p class="mt-1 text-xs text-slate-300">
@@ -228,10 +247,14 @@ const modules = [
                                 <div
                                     class="rounded-xl border border-white/10 bg-white/10 p-5"
                                 >
-                                    <div class="text-2xl font-bold text-[#D6A84B]">
+                                    <div
+                                        class="text-2xl font-bold text-[#D6A84B]"
+                                    >
                                         04
                                     </div>
-                                    <p class="mt-2 text-sm font-semibold text-white">
+                                    <p
+                                        class="mt-2 text-sm font-semibold text-white"
+                                    >
                                         Accounting
                                     </p>
                                     <p class="mt-1 text-xs text-slate-300">
@@ -246,7 +269,9 @@ const modules = [
                                 <p class="text-sm font-semibold text-white">
                                     One integrated platform
                                 </p>
-                                <p class="mt-1 text-sm leading-6 text-slate-300">
+                                <p
+                                    class="mt-1 text-sm leading-6 text-slate-300"
+                                >
                                     Connecting cooperative operations and
                                     financial information in one system.
                                 </p>
@@ -261,7 +286,7 @@ const modules = [
                 <div class="mx-auto max-w-7xl">
                     <div class="mx-auto max-w-3xl text-center">
                         <p
-                            class="text-sm font-bold uppercase tracking-[0.2em] text-[#176B50]"
+                            class="text-sm font-bold tracking-[0.2em] text-[#176B50] uppercase"
                         >
                             About the System
                         </p>
@@ -297,7 +322,7 @@ const modules = [
                                 </div>
 
                                 <span
-                                    class="text-xs font-semibold uppercase tracking-wider text-gray-400"
+                                    class="text-xs font-semibold tracking-wider text-gray-400 uppercase"
                                 >
                                     LMPC
                                 </span>

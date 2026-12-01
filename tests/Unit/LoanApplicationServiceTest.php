@@ -6,6 +6,7 @@ use App\Models\Loan;
 use App\Models\LoanProduct;
 use App\Models\Member;
 use App\Services\Financial\LoanApplicationService;
+use App\Services\Financial\LoanService;
 use Database\Seeders\LoanProductSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -215,6 +216,105 @@ class LoanApplicationServiceTest extends TestCase
         $this->assertMatchesRegularExpression(
             '/^LN-\d{4}-\d{5}$/',
             $loan->loan_no,
+        );
+    }
+
+    public function test_member_can_apply_for_multiple_loan_windows_within_overall_sbl(): void
+    {
+        $member = $this->createMember();
+
+        $member->cbuAccount()->create([
+            'current_balance' => 10_000,
+        ]);
+
+        $loanApplicationService = app(LoanApplicationService::class);
+
+        $providentialOne = LoanProduct::where(
+            'code',
+            'PROVIDENTIAL_1'
+        )->firstOrFail();
+
+        $emergencyLoan = LoanProduct::where(
+            'code',
+            'EMERGENCY'
+        )->firstOrFail();
+
+        // CBU: ₱10,000
+        // Overall SBL: ₱40,000
+        //
+        // First application: Providential 1 = ₱15,000.
+        $firstLoan = $loanApplicationService->createApplication(
+            member: $member,
+            loanProduct: $providentialOne,
+            principalAmount: 15_000,
+            termMonths: 12,
+        );
+
+        $this->assertSame('draft', $firstLoan->status);
+
+        // Remaining SBL: ₱40,000 - ₱15,000 = ₱25,000.
+        // A different loan window can use the remaining amount.
+        $secondLoan = $loanApplicationService->createApplication(
+            member: $member,
+            loanProduct: $emergencyLoan,
+            principalAmount: 25_000,
+            termMonths: 12,
+        );
+
+        $this->assertSame('draft', $secondLoan->status);
+
+        $sblDetails = app(LoanService::class)
+            ->singleBorrowerLimitDetails($member);
+
+        $this->assertSame(40_000.00, $sblDetails['sbl_limit']);
+        $this->assertSame(40_000.00, $sblDetails['existing_loan_exposure']);
+        $this->assertSame(0.00, $sblDetails['available_sbl']);
+    }
+
+    public function test_member_cannot_exceed_overall_sbl_across_multiple_loan_windows(): void
+    {
+        $member = $this->createMember();
+
+        $member->cbuAccount()->create([
+            'current_balance' => 10_000,
+        ]);
+
+        $loanApplicationService = app(LoanApplicationService::class);
+
+        $providentialOne = LoanProduct::where(
+            'code',
+            'PROVIDENTIAL_1'
+        )->firstOrFail();
+
+        $emergencyLoan = LoanProduct::where(
+            'code',
+            'EMERGENCY'
+        )->firstOrFail();
+
+        // First loan uses ₱15,000 of the ₱40,000 SBL.
+        $loanApplicationService->createApplication(
+            member: $member,
+            loanProduct: $providentialOne,
+            principalAmount: 15_000,
+            termMonths: 12,
+        );
+
+        // Second loan uses the remaining ₱25,000.
+        $loanApplicationService->createApplication(
+            member: $member,
+            loanProduct: $emergencyLoan,
+            principalAmount: 25_000,
+            termMonths: 12,
+        );
+
+        // A third application must be rejected.
+        $this->expectException(\InvalidArgumentException::class);
+
+        $loanApplicationService->createApplication(
+            member: $member,
+            loanProduct: $emergencyLoan,
+            principalAmount: 1_000,
+            termMonths: 12,
         );
     }
 

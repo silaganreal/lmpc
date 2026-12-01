@@ -9,6 +9,7 @@ use App\Models\Member;
 use App\Services\Financial\LoanAmortizationService;
 use App\Services\Financial\LoanApplicationService;
 use App\Services\Financial\LoanService;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -234,10 +235,12 @@ class LoanController extends Controller
 
     /**
      * Attach SBL and product-specific loan limits to a member.
+     *
+     * @param  Collection<int, LoanProduct>  $loanProducts
      */
     private function appendSblDetails(
         Member $member,
-        $loanProducts,
+        Collection $loanProducts,
     ): Member {
         $member->setAttribute(
             'sbl_details',

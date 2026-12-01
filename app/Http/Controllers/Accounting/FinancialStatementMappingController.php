@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\ChartOfAccount;
 use App\Models\FinancialStatementAccountMapping;
 use App\Models\FinancialStatementSection;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -87,7 +88,7 @@ class FinancialStatementMappingController extends Controller
         );
     }
 
-    public function store(Request $request)
+    public function store(Request $request): RedirectResponse
     {
         $validated = $request->validate([
             'section_id' => ['required', 'integer', 'exists:financial_statement_sections,id'],
@@ -139,7 +140,7 @@ class FinancialStatementMappingController extends Controller
         return back()->with('success', 'Account mapping saved successfully.');
     }
 
-    public function update(Request $request, FinancialStatementAccountMapping $mapping)
+    public function update(Request $request, FinancialStatementAccountMapping $mapping): RedirectResponse
     {
         $validated = $request->validate([
             'section_id' => ['required', 'integer', 'exists:financial_statement_sections,id'],
@@ -186,7 +187,7 @@ class FinancialStatementMappingController extends Controller
         return back()->with('success', 'Account mapping updated successfully.');
     }
 
-    public function destroy(FinancialStatementAccountMapping $mapping)
+    public function destroy(FinancialStatementAccountMapping $mapping): RedirectResponse
     {
         $mapping->delete();
 
